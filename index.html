@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>V.90 Handshake Anatomy — 56k Dial-Up Modem Screech Decoded</title>
+  <meta name="description" content="Interactive Web Audio synthesizer and annotated waterfall spectrogram decoding the iconic 56k V.90 dial-up modem handshake: 2100 Hz echo-canceler disable, L1/L2 line probing, baud rate negotiation, and adaptive equalizer training frames.">
+  <meta name="author" content="Neal Frazier Tech (@1nc0gn30)">
+  <meta name="theme-color" content="#08090c">
+  <link rel="canonical" href="https://1nc0gn30.github.io/dialup-handshake-decoded/">
+
+  <!-- OpenGraph -->
+  <meta property="og:title" content="V.90 Handshake Anatomy — 56k Dial-Up Modem Screech Decoded">
+  <meta property="og:description" content="Slow down and dissect the 56k modem handshake with live Web Audio synthesis and an annotated waterfall spectrogram covering every ITU-T V.90 phase.">
+  <meta property="og:url" content="https://1nc0gn30.github.io/dialup-handshake-decoded/">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://1nc0gn30.github.io/dialup-handshake-decoded/og-v90-handshake.png">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@1nc0gn30">
+  <meta name="twitter:creator" content="@1nc0gn30">
+  <meta name="twitter:title" content="V.90 Handshake Anatomy — 56k Dial-Up Modem Screech Decoded">
+  <meta name="twitter:description" content="Interactive Web Audio synthesizer and annotated spectrogram decoding every phase of the iconic 56k dial-up modem handshake.">
+  <meta name="twitter:image" content="https://1nc0gn30.github.io/dialup-handshake-decoded/og-v90-handshake.png">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Schema.org JSON-LD @graph -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "V.90 Handshake Anatomy",
+        "url": "https://1nc0gn30.github.io/dialup-handshake-decoded/",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "All",
+        "browserRequirements": "Requires a modern browser with Web Audio API and HTML5 Canvas support.",
+        "description": "An interactive, client-side Web Audio synthesizer and annotated waterfall spectrogram that plays the 56k V.90 dial-up modem handshake at variable speeds with phase markers for echo-canceler disable (2100 Hz), V.8 mode negotiation, L1/L2 line probing, baud rate negotiation, and adaptive equalizer training frames.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "creator": {
+          "@type": "Person",
+          "name": "Neal Frazier",
+          "alternateName": "Neal Frazier Tech",
+          "url": "https://github.com/1nc0gn30"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is the 2100 Hz tone with periodic clicks at the start of a dial-up handshake?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "It is the ITU-T V.25/V.8 ANSam tone: a 2100 Hz sine wave modulated at 15 Hz with 180-degree phase reversals every 450 milliseconds. It instructs telephone network echo cancelers and echo suppressors along the path to disable themselves so full-duplex modem data is not clipped."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why did 56k V.90 modems actually top out at 53.3 kbps?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "In North America, the FCC Part 68 rules capped transmit power on telephone lines to prevent crosstalk. That limited V.90 digital-to-analog downstream levels to 53.3 kbps even though the underlying 8 kHz μ-law PCM channel theoretically supports 56 kbps (7 usable bits per 8,000 samples/second)."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does V.90 Handshake Anatomy send any audio or data to a server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Every tone, phase reversal, multitone comb, and filtered noise training frame is synthesized 100% locally in your browser using the Web Audio API and rendered to HTML5 Canvas."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #08090c;
+      --bg-elev: #0e1117;
+      --panel: #12161f;
+      --panel-2: #171c27;
+      --border: rgba(242, 239, 233, 0.11);
+      --border-strong: rgba(245, 166, 35, 0.38);
+      --ink: #f2efe9;
+      --ink-dim: #a8b0bf;
+      --ink-muted: #768096;
+      --amber: #f5a623;
+      --amber-soft: rgba(245, 166, 35, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.13);
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --font-display: 'Syne', sans-serif;
+      --font-body: 'Space Grotesk', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background:
+        radial-gradient(ellipse 900px 500px at 14% -5%, rgba(245, 166, 35, 0.11), transparent 60%),
+        radial-gradient(ellipse 750px 460px at 88% 8%, rgba(56, 189, 248, 0.08), transparent 60%),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: rgba(8, 9, 12, 0.84);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 64px;
+      padding: 10px 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(245, 166, 35, 0.24), rgba(56, 189, 248, 0.16));
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .badge-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--ink-dim);
+      white-space: nowrap;
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    .btn-coffee {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 166, 35, 0.45);
+      background: rgba(245, 166, 35, 0.12);
+      color: var(--amber);
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.18s ease, transform 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .btn-coffee:hover {
+      background: rgba(245, 166, 35, 0.22);
+      transform: translateY(-1px);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 36px 0 24px;
+    }
+
+    .hero-eyebrow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 14px;
+    }
+
+    .hero-eyebrow .sep {
+      color: var(--ink-muted);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+      gap: 28px;
+      align-items: end;
+    }
+
+    .hero h1 {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(2.1rem, 4.8vw, 3.85rem);
+      line-height: 1.03;
+      letter-spacing: -0.03em;
+      margin: 0 0 14px;
+    }
+
+    .hero h1 .accent {
+      color: var(--amber);
+    }
+
+    .hero-lead {
+      margin: 0;
+      font-size: 1.03rem;
+      color: var(--ink-dim);
+      max-width: 64ch;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-muted);
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 2px;
+    }
+
+    .stat-value.amber { color: var(--amber); }
+    .stat-value.cyan { color: var(--cyan); }
+    .stat-value.emerald { color: var(--emerald); }
+
+    /* Main Instrument Chassis */
+    .chassis {
+      background: linear-gradient(180deg, #11151d 0%, #0b0e14 100%);
+      border: 1px solid rgba(242, 239, 233, 0.16);
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .chassis-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .chassis-id {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--ink-dim);
+      letter-spacing: 0.05em;
+    }
+
+    .status-led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--ink-muted);
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .status-led.playing {
+      background: var(--amber);
+      box-shadow: 0 0 10px var(--amber), 0 0 20px rgba(245, 166, 35, 0.5);
+    }
+
+    .readout-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .readout-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink-muted);
+    }
+
+    .readout-item strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .readout-item strong.amber { color: var(--amber); }
+    .readout-item strong.cyan { color: var(--cyan); }
+
+    /* Display Screen */
+    .scope-wrap {
+      position: relative;
+      padding: 14px 16px 10px;
+    }
+
+    .fft-row {
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr);
+      gap: 8px;
+      align-items: stretch;
+      margin-bottom: 10px;
+    }
+
+    .axis-label {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--ink-muted);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: right;
+      padding: 2px 2px 4px 0;
+      user-select: none;
+    }
+
+    .canvas-shell {
+      position: relative;
+      width: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(245, 166, 35, 0.18);
+      background: #050608;
+    }
+
+    .canvas-shell canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #fftCanvas {
+      height: 108px;
+    }
+
+    #waterfallCanvas {
+      height: 300px;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .canvas-caption {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(242, 239, 233, 0.62);
+      background: rgba(5, 6, 8, 0.72);
+      padding: 2px 6px;
+      border-radius: 4px;
+      pointer-events: none;
+      border: 1px solid rgba(242, 239, 233, 0.08);
+    }
+
+    .waterfall-row {
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr);
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .waterfall-hint {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 2px 0 60px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--ink-muted);
+    }
+
+    /* Active Phase Banner */
+    .active-phase-bar {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      margin: 0 16px 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--amber);
+    }
+
+    .phase-badge-num {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(245, 166, 35, 0.3);
+      white-space: nowrap;
+    }
+
+    .phase-active-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.02rem;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .phase-active-desc {
+      margin: 2px 0 0;
+      font-size: 0.86rem;
+      color: var(--ink-dim);
+    }
+
+    .phase-active-freq {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--cyan);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    /* Transport Controls */
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px 16px;
+      border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 20px;
+      border-radius: 10px;
+      border: 1px solid var(--amber);
+      background: var(--amber);
+      color: #0b0d12;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: filter 0.16s ease, transform 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover {
+      border-color: rgba(242, 239, 233, 0.3);
+      background: var(--panel-2);
+    }
+
+    .btn-secondary.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: var(--cyan-soft);
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 10px;
+      background: #090b10;
+      border: 1px solid var(--border);
+      gap: 2px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .seg-btn {
+      min-height: 40px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink-dim);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink);
+    }
+
+    .seg-btn.active {
+      background: var(--amber);
+      color: #090b10;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+    }
+
+    .ctrl-select {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .volume-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--ink-dim);
+    }
+
+    input[type="range"] {
+      accent-color: var(--amber);
+      min-height: 44px;
+      width: 110px;
+      cursor: pointer;
+    }
+
+    /* Phase Timeline Cards */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 28px 0 14px;
+    }
+
+    .section-head h2 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .section-head p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+    }
+
+    .phase-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+
+    .phase-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      width: 100%;
+      padding: 14px 15px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+      min-height: 44px;
+    }
+
+    .phase-card:hover {
+      border-color: rgba(245, 166, 35, 0.45);
+      transform: translateY(-2px);
+      background: var(--panel-2);
+    }
+
+    .phase-card.active {
+      border-color: var(--amber);
+      background: linear-gradient(180deg, rgba(245, 166, 35, 0.11), var(--panel));
+      box-shadow: 0 0 0 1px rgba(245, 166, 35, 0.25);
+    }
+
+    .phase-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      width: 100%;
+    }
+
+    .phase-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--amber);
+    }
+
+    .phase-time {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+    }
+
+    .phase-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.02rem;
+      margin: 0 0 4px;
+    }
+
+    .phase-freq {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .phase-desc {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--ink-dim);
+      line-height: 1.45;
+    }
+
+    /* Line Simulator + Field Notes Bento */
+    .bento-two {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-top: 28px;
+    }
+
+    .panel-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .panel-card h3 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.18rem;
+      margin: 0 0 6px;
+    }
+
+    .panel-card .sub {
+      font-size: 0.86rem;
+      color: var(--ink-dim);
+      margin: 0 0 14px;
+    }
+
+    .impairment-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .impair-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-height: 54px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.16s, background 0.16s;
+    }
+
+    .impair-btn:hover {
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .impair-btn.active {
+      border-color: var(--cyan);
+      background: var(--cyan-soft);
+    }
+
+    .impair-btn strong {
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .impair-btn span {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--ink-muted);
+    }
+
+    .rate-meter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: #090b10;
+      border: 1px solid var(--border);
+    }
+
+    .rate-meter-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .rate-meter-val {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .rate-bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .rate-bar-fill {
+      height: 100%;
+      width: 95%;
+      background: linear-gradient(90deg, var(--amber), var(--emerald));
+      transition: width 0.35s ease;
+    }
+
+    .notes-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .notes-list li {
+      padding-left: 14px;
+      border-left: 2px solid rgba(245, 166, 35, 0.5);
+      font-size: 0.88rem;
+      color: var(--ink-dim);
+    }
+
+    .notes-list li strong {
+      color: var(--ink);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    /* Reference Table */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--panel);
+      margin-top: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 640px;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    td.mono {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+
+    /* FAQ */
+    .faq-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .faq-item {
+      padding: 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    .faq-item h3 {
+      font-family: var(--font-display);
+      font-size: 0.98rem;
+      margin: 0 0 8px;
+      color: var(--ink);
+    }
+
+    .faq-item p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--ink-dim);
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 44px;
+      border-top: 1px solid var(--border);
+      background: rgba(8, 9, 12, 0.9);
+      padding: 26px 0 36px;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 0.86rem;
+      color: var(--ink-dim);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .footer-links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 4px;
+      text-decoration: none;
+      color: var(--ink-dim);
+      border-bottom: 1px solid transparent;
+      transition: color 0.16s, border-color 0.16s;
+    }
+
+    .footer-links a:hover {
+      color: var(--amber);
+      border-bottom-color: var(--amber);
+    }
+
+    .footer-links a.coffee {
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .hero-grid,
+      .bento-two {
+        grid-template-columns: 1fr;
+      }
+      .faq-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .badge-chip {
+        display: none;
+      }
+      .active-phase-bar {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .phase-active-freq {
+        text-align: left;
+      }
+      .volume-wrap {
+        margin-left: 0;
+        width: 100%;
+      }
+      .volume-wrap input[type="range"] {
+        flex: 1;
+      }
+      .impairment-list {
+        grid-template-columns: 1fr;
+      }
+      #waterfallCanvas {
+        height: 240px;
+      }
+      .fft-row,
+      .waterfall-row {
+        grid-template-columns: 40px minmax(0, 1fr);
+      }
+      .waterfall-hint {
+        padding-left: 48px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f5a623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Waveform icon">
+            <path d="M2 12h3l2-6 3 12 3-15 3 12 2-3h4"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">V.90 Handshake Anatomy</span>
+          <span class="brand-sub">Project #060 · Hidden Tech History</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="badge-chip"><span class="badge-dot" aria-hidden="true"></span>ITU-T V.90 · Web Audio</span>
+        <a class="btn-coffee" href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer">☕ Buy Us a Coffee</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <span>Day 19 · 100 Websites in 30 Days</span>
+        <span class="sep">/</span>
+        <span>Acoustic Forensics Lab</span>
+      </div>
+      <div class="hero-grid">
+        <div>
+          <h1>The 56k modem screech, <span class="accent">slowed down &amp; decoded.</span></h1>
+          <p class="hero-lead">
+            Every chirp, warble, and burst of static in a dial-up handshake was two modems negotiating physics over a century-old voice copper line. Play the synthesized ITU-T V.90 sequence down to 0.15× speed and inspect each annotated phase on the waterfall spectrogram.
+          </p>
+        </div>
+        <div class="hero-stats" aria-label="Protocol specifications">
+          <div class="stat-box">
+            <div class="stat-label">Echo-Cancel Tone</div>
+            <div class="stat-value amber">2100 Hz</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Probe Grid</div>
+            <div class="stat-value cyan">150–3750 Hz</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Nominal Duration</div>
+            <div class="stat-value">12.0 s</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">FCC Downstream Cap</div>
+            <div class="stat-value emerald">53.3 kbps</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Analyzer Instrument -->
+    <section class="chassis" aria-label="V.90 Handshake Spectrogram and Web Audio Synthesizer">
+      <div class="chassis-bar">
+        <div class="chassis-id">
+          <span class="status-led" id="statusLed" aria-hidden="true"></span>
+          <span id="statusText">STANDBY · SYNTHESIS READY</span>
+        </div>
+        <div class="readout-strip">
+          <div class="readout-item">TIME <strong id="timeReadout">0.00 / 12.00s</strong></div>
+          <div class="readout-item">PEAK <strong class="amber" id="peakReadout">— Hz</strong></div>
+          <div class="readout-item">LEVEL <strong class="cyan" id="dbReadout">-∞ dBFS</strong></div>
+          <div class="readout-item">SPEED <strong id="speedReadout">1.0×</strong></div>
+        </div>
+      </div>
+
+      <div class="scope-wrap">
+        <div class="fft-row">
+          <div class="axis-label" aria-hidden="true">
+            <span>0dB</span>
+            <span>-36</span>
+            <span>-72</span>
+          </div>
+          <div class="canvas-shell">
+            <canvas id="fftCanvas" role="img" aria-label="Live FFT frequency spectrum analyzer from 0 to 4000 Hz"></canvas>
+            <div class="canvas-caption">LIVE FFT SPECTRUM · 0–4000 HZ VOICE BAND</div>
+          </div>
+        </div>
+
+        <div class="waterfall-row">
+          <div class="axis-label" aria-hidden="true">
+            <span>4.0k</span>
+            <span>3.0k</span>
+            <span>2.0k</span>
+            <span>1.0k</span>
+            <span>0 Hz</span>
+          </div>
+          <div class="canvas-shell">
+            <canvas id="waterfallCanvas" role="img" aria-label="Annotated waterfall spectrogram showing all 7 phases of the V.90 dial-up modem handshake. Click or drag to scrub to any phase."></canvas>
+            <div class="canvas-caption">ANNOTATED WATERFALL · CLICK OR DRAG TO SCRUB</div>
+          </div>
+        </div>
+        <div class="waterfall-hint">
+          <span>00.0s · DTMF</span>
+          <span>01.8s · 2100 Hz</span>
+          <span>04.2s · V.8</span>
+          <span>05.6s · L1/L2</span>
+          <span>07.4s · Baud</span>
+          <span>09.0s · TRN</span>
+          <span>12.0s · SYNC</span>
+        </div>
+      </div>
+
+      <div class="active-phase-bar" id="activePhaseBar" aria-live="polite">
+        <div class="phase-badge-num" id="activePhaseNum">PHASE 01</div>
+        <div>
+          <h3 class="phase-active-title" id="activePhaseTitle">DTMF Dialing &amp; Ringback</h3>
+          <p class="phase-active-desc" id="activePhaseDesc">Originating modem dials the ISP POP using dual-tone multi-frequency pairs (697–1477 Hz) followed by a 440 + 480 Hz ringback signal.</p>
+        </div>
+        <div class="phase-active-freq" id="activePhaseFreq">697–1477 Hz · 440+480 Hz</div>
+      </div>
+
+      <div class="controls-panel">
+        <div class="controls-row">
+          <button type="button" class="btn-primary" id="playBtn" aria-label="Play or pause V.90 handshake synthesis">
+            <span id="playIcon" aria-hidden="true">▶</span>
+            <span id="playLabel">Play Handshake</span>
+          </button>
+          <button type="button" class="btn-secondary" id="restartBtn" aria-label="Restart from phase 1">↺ Restart</button>
+          <button type="button" class="btn-secondary" id="loopBtn" aria-pressed="false">Loop Phase: Off</button>
+          <button type="button" class="btn-secondary" id="muteBtn" aria-pressed="false">🔊 Audio On</button>
+
+          <div class="volume-wrap">
+            <label for="volumeSlider">GAIN</label>
+            <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.55" aria-label="Master output volume">
+            <span id="volumeLabel">55%</span>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <div class="ctrl-group">
+            <span>SPEED</span>
+            <div class="segmented" role="group" aria-label="Playback speed">
+              <button type="button" class="seg-btn" data-speed="0.15">0.15×</button>
+              <button type="button" class="seg-btn" data-speed="0.25">0.25×</button>
+              <button type="button" class="seg-btn" data-speed="0.5">0.5×</button>
+              <button type="button" class="seg-btn active" data-speed="1">1.0×</button>
+              <button type="button" class="seg-btn" data-speed="1.5">1.5×</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <label for="stretchMode">STRETCH</label>
+            <select id="stretchMode" class="ctrl-select" aria-label="Time stretch mode">
+              <option value="truehz">True Hz (Extend Duration)</option>
+              <option value="tape">Tape Pitch (Drop Frequency)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-group">
+            <label for="paletteSelect">PALETTE</label>
+            <select id="paletteSelect" class="ctrl-select" aria-label="Spectrogram color palette">
+              <option value="amber">Amber Phosphor</option>
+              <option value="magma">Thermal Magma</option>
+              <option value="sonar">Cyan Sonar</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Phase Selector Grid -->
+    <section aria-labelledby="phasesHeading">
+      <div class="section-head">
+        <h2 id="phasesHeading">7 Annotated Handshake Phases</h2>
+        <p>Click any card to jump directly &amp; hear it isolated</p>
+      </div>
+      <div class="phase-grid" id="phaseGrid"></div>
+    </section>
+
+    <!-- Line Condition Simulator + Engineering Field Notes -->
+    <section class="bento-two">
+      <div class="panel-card">
+        <h3>PSTN Line Condition Simulator</h3>
+        <p class="sub">Apply real Web Audio bandpass filters and copper noise directly to the live handshake engine to hear how line impairments cap your V.90 speed.</p>
+        <div class="impairment-list" role="group" aria-label="Line condition presets">
+          <button type="button" class="impair-btn active" data-line="clean">
+            <strong>Clean CO Loop</strong>
+            <span>300–3800 Hz · -58 dB floor</span>
+          </button>
+          <button type="button" class="impair-btn" data-line="noisy">
+            <strong>Noisy Copper Pair</strong>
+            <span>+Crosstalk hiss · -34 dB</span>
+          </button>
+          <button type="button" class="impair-btn" data-line="narrow">
+            <strong>Bandlimited Trunk</strong>
+            <span>350–2950 Hz sharp roll-off</span>
+          </button>
+          <button type="button" class="impair-btn" data-line="bad">
+            <strong>Rural Loaded Loop</strong>
+            <span>380–2600 Hz + heavy static</span>
+          </button>
+        </div>
+        <div class="rate-meter">
+          <div>
+            <div class="rate-meter-label">Estimated V.90 Downstream</div>
+            <div class="rate-meter-val" id="estSpeed">53.3 kbps</div>
+          </div>
+          <div style="text-align:right">
+            <div class="rate-meter-label">Upstream V.34</div>
+            <div style="font-family:var(--font-mono);font-size:1rem;font-weight:700;color:var(--cyan)" id="estUp">33.6 kbps</div>
+          </div>
+        </div>
+        <div class="rate-bar-track" aria-hidden="true">
+          <div class="rate-bar-fill" id="rateBarFill"></div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h3>Why That Sound Actually Worked</h3>
+        <p class="sub">Three hidden constraints buried inside the 12-second audio ritual.</p>
+        <ul class="notes-list">
+          <li>
+            <strong>Echo cancelers hated modems (Phase 02)</strong>
+            The 2100 Hz ANSam tone flips its phase by 180° every 450 ms — producing the unmistakable periodic "click." That tells network echo cancelers to step aside so full-duplex data can flow simultaneously both ways.
+          </li>
+          <li>
+            <strong>Measuring the copper wire in real time (Phase 04)</strong>
+            Before picking a speed, modems blast a 25-tone comb spaced every 150 Hz across the voice band. Missing or distorted partials map out exactly which frequencies your local telephone loop absorbs.
+          </li>
+          <li>
+            <strong>Why 56k was asymmetric &amp; capped at 53.3k (Phase 07)</strong>
+            ISP servers sat on digital T1/PRI trunks, letting them inject exact 8-bit μ-law PCM pulses downstream (no A/D quantization noise). Upstream still crossed your analog phone line, topping out at 33.6 kbps V.34.
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Signal Reference Table -->
+    <section aria-labelledby="tableHeading">
+      <div class="section-head">
+        <h2 id="tableHeading">ITU-T Signal Reference</h2>
+        <p>Nominal frequencies, modulation &amp; physical-layer purpose</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Phase</th>
+              <th>Window</th>
+              <th>Standard</th>
+              <th>Signature Frequency / Band</th>
+              <th>Physical-Layer Job</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>01 · Dial &amp; Ring</td>
+              <td class="mono">0.00–1.80s</td>
+              <td>Q.23 DTMF</td>
+              <td class="mono">697–1477 Hz, 440+480 Hz</td>
+              <td>Connects analog loop to ISP access server</td>
+            </tr>
+            <tr>
+              <td>02 · ANSam</td>
+              <td class="mono">1.80–4.20s</td>
+              <td>V.25 / V.8</td>
+              <td class="mono">2100 Hz (±15 Hz AM, 180°/450ms)</td>
+              <td>Disables PSTN echo cancelers &amp; suppressors</td>
+            </tr>
+            <tr>
+              <td>03 · Call Menu</td>
+              <td class="mono">4.20–5.60s</td>
+              <td>V.8 / V.21</td>
+              <td class="mono">980/1180 Hz · 1650/1850 Hz</td>
+              <td>300 bps FSK negotiation choosing V.90 mode</td>
+            </tr>
+            <tr>
+              <td>04 · L1 / L2 Probe</td>
+              <td class="mono">5.60–7.40s</td>
+              <td>V.34 / V.90</td>
+              <td class="mono">150–3750 Hz (150 Hz comb)</td>
+              <td>Maps SNR, attenuation, &amp; group delay</td>
+            </tr>
+            <tr>
+              <td>05 · Rate Exchange</td>
+              <td class="mono">7.40–9.00s</td>
+              <td>V.34 MPh/CP</td>
+              <td class="mono">2400–3429 baud · 1800/2400 Hz</td>
+              <td>Selects symbol rate, carrier &amp; robbed-bit map</td>
+            </tr>
+            <tr>
+              <td>06 · Training</td>
+              <td class="mono">9.00–10.70s</td>
+              <td>V.90 TRN/J</td>
+              <td class="mono">300–3600 Hz swept noise</td>
+              <td>Trains LMS adaptive equalizer &amp; PCM slicer</td>
+            </tr>
+            <tr>
+              <td>07 · Carrier Lock</td>
+              <td class="mono">10.70–12.00s</td>
+              <td>V.90 Data</td>
+              <td class="mono">300–3700 Hz shaped noise</td>
+              <td>Full-duplex link ready for PPP / LCP frames</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section aria-labelledby="faqHeading">
+      <div class="section-head">
+        <h2 id="faqHeading">Frequently Asked Questions</h2>
+        <p>Verified acoustics &amp; telecom history</p>
+      </div>
+      <div class="faq-grid">
+        <article class="faq-item">
+          <h3>Why does 2100 Hz "click" every half second?</h3>
+          <p>The V.25/V.8 ANSam signal reverses its phase by 180° every 450 ms. That brief discontinuity is deliberate: it separates modem traffic from speech so network echo cancelers disengage.</p>
+        </article>
+        <article class="faq-item">
+          <h3>What happens when I select "True Hz" vs "Tape Pitch"?</h3>
+          <p>True Hz keeps every tone at its real ITU-T frequency while extending the duration of each phase. Tape Pitch slows playback like an analog reel-to-reel, dropping pitch proportionally.</p>
+        </article>
+        <article class="faq-item">
+          <h3>Are these real recordings or synthesized?</h3>
+          <p>100% live Web Audio synthesis generated in your browser from the mathematical specifications of DTMF, V.25 ANSam, V.21 FSK, V.34 L1/L2 comb probes, and bandlimited equalizer training noise.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform</div>
+      <nav class="footer-links" aria-label="Footer links">
+        <a href="https://www.nealfrazier.tech/autopilot-100" target="_blank" rel="noopener noreferrer">Autopilot 100</a>
+        <a href="https://x.com/nealfraziertech" target="_blank" rel="noopener noreferrer">X / @nealfraziertech</a>
+        <a class="coffee" href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer">☕ Buy Us a Coffee</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const TOTAL_DURATION = 12.0; // nominal seconds at 1.0x
+      const MAX_FREQ = 4000;
+
+      const PHASES = [
+        {
+          id: 1,
+          num: 'PHASE 01',
+          short: 'DTMF',
+          title: 'DTMF Dialing & Ringback',
+          start: 0.0,
+          end: 1.8,
+          freqLabel: '697–1477 Hz · 440+480 Hz',
+          color: '#f5a623',
+          desc: 'Originating modem dials the ISP POP using dual-tone multi-frequency pairs (555-0199) followed by a brief North American ringback tone.'
+        },
+        {
+          id: 2,
+          num: 'PHASE 02',
+          short: 'ANSam',
+          title: 'Echo-Canceler Disable (2100 Hz)',
+          start: 1.8,
+          end: 4.2,
+          freqLabel: '2100 Hz · 15 Hz AM · 180° flip',
+          color: '#fb7185',
+          desc: 'The answering modem emits the V.25/V.8 ANSam tone: 2100 Hz modulated at 15 Hz with 180° phase reversals every 450 ms to disable PSTN echo cancelers.'
+        },
+        {
+          id: 3,
+          num: 'PHASE 03',
+          short: 'V.8',
+          title: 'V.8 Call Menu (CM / JM)',
+          start: 4.2,
+          end: 5.6,
+          freqLabel: 'V.21 FSK · 980/1180 & 1650/1850 Hz',
+          color: '#38bdf8',
+          desc: 'Slow, rock-solid 300 bps FSK chirps negotiate capabilities. The caller sends CM and the answer modem replies with JM to select V.90 56k.'
+        },
+        {
+          id: 4,
+          num: 'PHASE 04',
+          short: 'L1/L2',
+          title: 'Line Probing (Multitone Comb)',
+          start: 5.6,
+          end: 7.4,
+          freqLabel: '150–3750 Hz · 25-tone comb',
+          color: '#a78bfa',
+          desc: 'A dense harmonic grid spaced every 150 Hz sweeps the copper loop simultaneously to measure signal-to-noise ratio, roll-off, and nonlinear distortion.'
+        },
+        {
+          id: 5,
+          num: 'PHASE 05',
+          short: 'BAUD',
+          title: 'Baud Rate & Carrier Negotiation',
+          start: 7.4,
+          end: 9.0,
+          freqLabel: '2400–3429 baud · 1800/2400 Hz',
+          color: '#f59e0b',
+          desc: 'Both modems lock symbol rates, carrier frequencies, and robbed-bit signaling patterns, punctuated by the iconic dual-tone "bong" confirmation.'
+        },
+        {
+          id: 6,
+          num: 'PHASE 06',
+          short: 'TRN',
+          title: 'Training Frames & Equalizer',
+          start: 9.0,
+          end: 10.7,
+          freqLabel: '300–3600 Hz swept broadband',
+          color: '#34d399',
+          desc: 'Known pseudo-random sequences sculpt the adaptive FIR equalizer and μ-law PCM slicer, creating the classic "shhhh-chrrrr" rush of static.'
+        },
+        {
+          id: 7,
+          num: 'PHASE 07',
+          short: 'SYNC',
+          title: 'Carrier Lock · V.90 Data Mode',
+          start: 10.7,
+          end: 12.0,
+          freqLabel: '53.3k Down / 33.6k Up',
+          color: '#22d3ee',
+          desc: 'Full-duplex broadband carrier locks across the entire voice-band passband. The modem drops speaker audio in real life and begins passing PPP frames.'
+        }
+      ];
+
+      const LINE_PROFILES = {
+        clean: { lowCut: 260, highCut: 3850, q: 0.9, noiseGain: 0.004, down: '53.3 kbps', up: '33.6 kbps', pct: 95 },
+        noisy: { lowCut: 290, highCut: 3600, q: 1.0, noiseGain: 0.032, down: '46.6 kbps', up: '31.2 kbps', pct: 80 },
+        narrow: { lowCut: 360, highCut: 2950, q: 2.2, noiseGain: 0.009, down: '40.0 kbps', up: '28.8 kbps', pct: 66 },
+        bad: { lowCut: 400, highCut: 2600, q: 2.8, noiseGain: 0.048, down: '28.8 kbps', up: '19.2 kbps', pct: 46 }
+      };
+
+      const PALETTES = {
+        amber: [
+          [5, 6, 8],
+          [38, 19, 10],
+          [128, 52, 8],
+          [224, 128, 18],
+          [255, 206, 88],
+          [255, 248, 224]
+        ],
+        magma: [
+          [5, 4, 12],
+          [42, 16, 78],
+          [130, 32, 118],
+          [214, 72, 92],
+          [252, 168, 74],
+          [255, 248, 198]
+        ],
+        sonar: [
+          [4, 9, 12],
+          [8, 36, 52],
+          [14, 88, 118],
+          [28, 166, 208],
+          [124, 232, 245],
+          [232, 255, 255]
+        ]
+      };
+
+      // UI Elements
+      const fftCanvas = document.getElementById('fftCanvas');
+      const wfCanvas = document.getElementById('waterfallCanvas');
+      const fftCtx = fftCanvas.getContext('2d');
+      const wfCtx = wfCanvas.getContext('2d');
+
+      const playBtn = document.getElementById('playBtn');
+      const playIcon = document.getElementById('playIcon');
+      const playLabel = document.getElementById('playLabel');
+      const restartBtn = document.getElementById('restartBtn');
+      const loopBtn = document.getElementById('loopBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const volumeSlider = document.getElementById('volumeSlider');
+      const volumeLabel = document.getElementById('volumeLabel');
+      const stretchMode = document.getElementById('stretchMode');
+      const paletteSelect = document.getElementById('paletteSelect');
+
+      const statusLed = document.getElementById('statusLed');
+      const statusText = document.getElementById('statusText');
+      const timeReadout = document.getElementById('timeReadout');
+      const peakReadout = document.getElementById('peakReadout');
+      const dbReadout = document.getElementById('dbReadout');
+      const speedReadout = document.getElementById('speedReadout');
+
+      const activePhaseBar = document.getElementById('activePhaseBar');
+      const activePhaseNum = document.getElementById('activePhaseNum');
+      const activePhaseTitle = document.getElementById('activePhaseTitle');
+      const activePhaseDesc = document.getElementById('activePhaseDesc');
+      const activePhaseFreq = document.getElementById('activePhaseFreq');
+      const phaseGrid = document.getElementById('phaseGrid');
+
+      const estSpeed = document.getElementById('estSpeed');
+      const estUp = document.getElementById('estUp');
+      const rateBarFill = document.getElementById('rateBarFill');
+
+      // State
+      let audioCtx = null;
+      let masterGain = null;
+      let analyser = null;
+      let lineFilterLow = null;
+      let lineFilterHigh = null;
+      let lineNoiseSource = null;
+      let lineNoiseGain = null;
+      let activeNodes = [];
+      let noiseBuffer = null;
+
+      let isPlaying = false;
+      let isMuted = false;
+      let loopPhase = false;
+      let playbackSpeed = 1.0;
+      let currentPalette = 'amber';
+      let currentLine = 'clean';
+      let nominalPos = 0.0; // 0..12
+      let playStartCtxTime = 0;
+      let playStartNominal = 0;
+      let currentPhaseId = 1;
+      let rafId = null;
+      let wfBaseImage = null;
+      let fftData = null;
+      let isScrubbing = false;
+
+      // Render phase selector cards
+      const phaseCards = {};
+      PHASES.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'phase-card' + (p.id === 1 ? ' active' : '');
+        btn.innerHTML = `
+          <div class="phase-card-top">
+            <span class="phase-num" style="color:${p.color}">${p.num}</span>
+            <span class="phase-time">${p.start.toFixed(1)}s – ${p.end.toFixed(1)}s</span>
+          </div>
+          <div class="phase-title">${p.title}</div>
+          <div class="phase-freq">${p.freqLabel}</div>
+          <p class="phase-desc">${p.desc}</p>
+        `;
+        btn.addEventListener('click', () => {
+          seekTo(p.start, true);
+        });
+        phaseGrid.appendChild(btn);
+        phaseCards[p.id] = btn;
+      });
+
+      function samplePalette(val, name) {
+        const stops = PALETTES[name] || PALETTES.amber;
+        const t = Math.max(0, Math.min(1, val)) * (stops.length - 1);
+        const i = Math.min(stops.length - 2, Math.floor(t));
+        const f = t - i;
+        const a = stops[i];
+        const b = stops[i + 1];
+        return [
+          Math.round(a[0] + (b[0] - a[0]) * f),
+          Math.round(a[1] + (b[1] - a[1]) * f),
+          Math.round(a[2] + (b[2] - a[2]) * f)
+        ];
+      }
+
+      // Mathematical spectral energy model for the pre-rendered annotated waterfall
+      function energyAt(tSec, freq) {
+        const profile = LINE_PROFILES[currentLine];
+        // Apply visual passband roll-off matching selected PSTN line
+        let bandGain = 1.0;
+        if (freq < profile.lowCut) {
+          bandGain = Math.max(0.05, Math.exp(-Math.pow((profile.lowCut - freq) / 140, 2)));
+        } else if (freq > profile.highCut) {
+          bandGain = Math.max(0.04, Math.exp(-Math.pow((freq - profile.highCut) / 230, 2)));
+        }
+
+        let e = profile.noiseGain * 2.1 + 0.015 * Math.sin(tSec * 29 + freq * 0.07) * 0.5;
+        const gaussian = (f0, w) => Math.exp(-Math.pow((freq - f0) / w, 2));
+
+        // 01: DTMF 555-0199 + Ringback
+        if (tSec < 1.8) {
+          const digits = [
+            [770, 1336], [770, 1336], [770, 1336],
+            [941, 1336], [697, 1209], [852, 1477], [852, 1477]
+          ];
+          if (tSec < 1.15) {
+            const idx = Math.floor(tSec / 0.16);
+            const local = tSec - idx * 0.16;
+            if (idx < digits.length && local < 0.115) {
+              e += 0.92 * gaussian(digits[idx][0], 34) + 0.92 * gaussian(digits[idx][1], 34);
+            }
+          } else if (tSec > 1.28 && tSec < 1.72) {
+            e += 0.72 * gaussian(440, 30) + 0.72 * gaussian(480, 30);
+          }
+        }
+        // 02: 2100 Hz ANSam (15 Hz AM + 180° flips every 450 ms)
+        else if (tSec < 4.2) {
+          const local = tSec - 1.8;
+          const am = 0.78 + 0.22 * Math.sin(2 * Math.PI * 15 * local);
+          const flipDist = Math.min(local % 0.45, 0.45 - (local % 0.45));
+          const clickSpike = flipDist < 0.022 ? 0.45 * (1 - flipDist / 0.022) : 0;
+          e += (0.95 * am * gaussian(2100, 42)) + 0.28 * am * (gaussian(2085, 22) + gaussian(2115, 22));
+          e += clickSpike * (0.35 + 0.4 * Math.exp(-Math.pow((freq - 2100) / 900, 2)));
+        }
+        // 03: V.8 CM (980/1180) & JM (1650/1850) FSK chirps
+        else if (tSec < 5.6) {
+          const local = tSec - 4.2;
+          const bit = Math.floor(local * 18) % 2;
+          if (local < 0.72) {
+            const f = bit ? 1180 : 980;
+            e += 0.88 * gaussian(f, 52) + 0.2 * gaussian(f === 1180 ? 980 : 1180, 90);
+          } else {
+            const f = bit ? 1850 : 1650;
+            e += 0.90 * gaussian(f, 52) + 0.22 * gaussian(f === 1850 ? 1650 : 1850, 90);
+          }
+          // faint harmonic texture
+          e += 0.14 * gaussian(2100, 120) * (1 - local / 1.4);
+        }
+        // 04: L1 / L2 Multitone Comb (150..3750 Hz, 150 Hz spacing)
+        else if (tSec < 7.4) {
+          const local = tSec - 5.6;
+          const level = local < 0.9 ? 0.92 : 0.64;
+          const nearest = Math.round(freq / 150) * 150;
+          if (nearest >= 150 && nearest <= 3750) {
+            const dist = Math.abs(freq - nearest);
+            const comb = Math.exp(-Math.pow(dist / 26, 2));
+            e += level * comb * (0.75 + 0.25 * Math.sin(local * 9 + nearest * 0.01));
+          }
+          // subtle gap between L1 and L2
+          if (Math.abs(local - 0.9) < 0.04) e *= 0.25;
+        }
+        // 05: Baud Rate Negotiation + Iconic Dual-Tone Bong
+        else if (tSec < 9.0) {
+          const local = tSec - 7.4;
+          const step = Math.floor(local / 0.22);
+          const carriers = [1800, 2400, 1600, 1920, 2743, 1829, 2400];
+          const c = carriers[step % carriers.length];
+          if (local < 1.15) {
+            e += 0.85 * gaussian(c, 58) + 0.55 * gaussian(c * 0.5 < 350 ? c + 600 : c * 0.75, 48);
+          } else {
+            // Classic "bong" confirmation chord
+            const fade = Math.max(0.2, 1 - (local - 1.15) * 0.6);
+            e += fade * (0.9 * gaussian(1200, 50) + 0.9 * gaussian(2400, 55) + 0.55 * gaussian(1800, 45));
+          }
+          e += 0.24 * (0.5 + 0.5 * Math.sin(freq * 0.03 + tSec * 31)) * Math.exp(-Math.pow((freq - 1900) / 1150, 2));
+        }
+        // 06: Adaptive Equalizer Training Frames (swept broadband noise)
+        else if (tSec < 10.7) {
+          const local = tSec - 9.0;
+          const center = 900 + 1850 * (0.5 + 0.5 * Math.sin(local * 6.5));
+          const ripple = 0.65 + 0.35 * Math.sin(freq * 0.025 - local * 18);
+          const inBand = freq > 260 && freq < 3680 ? 1 : 0.15;
+          e += inBand * (0.56 * ripple + 0.44 * gaussian(center, 460));
+          // periodic equalizer sync spikes
+          if ((local % 0.28) < 0.035) {
+            e += 0.35 * gaussian(1800, 90);
+          }
+        }
+        // 07: Carrier Lock (V.90 Data Mode)
+        else {
+          const inBand = freq > 280 && freq < 3720 ? 1 : 0.12;
+          const tex = 0.72 + 0.22 * Math.sin(freq * 0.042 + tSec * 22) * Math.cos(tSec * 17 - freq * 0.013);
+          e += inBand * (0.64 * tex + 0.18 * gaussian(1950, 1200));
+        }
+
+        // Pseudo-random fine grain
+        const hash = Math.sin(tSec * 137.3 + freq * 0.91) * 43758.5453;
+        const grain = (hash - Math.floor(hash)) * 0.08;
+        return Math.max(0, Math.min(1, (e + grain) * bandGain));
+      }
+
+      function sizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const fRect = fftCanvas.getBoundingClientRect();
+        fftCanvas.width = Math.max(300, Math.floor(fRect.width * dpr));
+        fftCanvas.height = Math.max(80, Math.floor(fRect.height * dpr));
+
+        const wRect = wfCanvas.getBoundingClientRect();
+        wfCanvas.width = Math.max(300, Math.floor(wRect.width * dpr));
+        wfCanvas.height = Math.max(180, Math.floor(wRect.height * dpr));
+
+        buildWaterfallBase();
+        drawFrame();
+      }
+
+      function buildWaterfallBase() {
+        const w = wfCanvas.width;
+        const h = wfCanvas.height;
+        const img = wfCtx.createImageData(w, h);
+        const data = img.data;
+
+        for (let x = 0; x < w; x++) {
+          const tSec = (x / w) * TOTAL_DURATION;
+          for (let y = 0; y < h; y++) {
+            const freq = (1 - y / h) * MAX_FREQ;
+            const e = energyAt(tSec, freq);
+            // slight contrast curve for crisp spectrogram lines
+            const mapped = Math.pow(e, 0.85);
+            const [r, g, b] = samplePalette(mapped, currentPalette);
+            const idx = (y * w + x) * 4;
+            data[idx] = r;
+            data[idx + 1] = g;
+            data[idx + 2] = b;
+            data[idx + 3] = 255;
+          }
+        }
+        wfBaseImage = img;
+      }
+
+      function drawWaterfallOverlays() {
+        const w = wfCanvas.width;
+        const h = wfCanvas.height;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        // Horizontal frequency gridlines (1k, 2k, 3k)
+        wfCtx.save();
+        wfCtx.strokeStyle = 'rgba(242, 239, 233, 0.12)';
+        wfCtx.lineWidth = Math.max(1, dpr * 0.75);
+        wfCtx.setLineDash([4 * dpr, 5 * dpr]);
+        for (let f = 1000; f < MAX_FREQ; f += 1000) {
+          const y = h * (1 - f / MAX_FREQ);
+          wfCtx.beginPath();
+          wfCtx.moveTo(0, y);
+          wfCtx.lineTo(w, y);
+          wfCtx.stroke();
+        }
+        wfCtx.setLineDash([]);
+
+        // Highlight 2100 Hz reference line inside Phase 02
+        const p2x1 = (1.8 / TOTAL_DURATION) * w;
+        const p2x2 = (4.2 / TOTAL_DURATION) * w;
+        const y2100 = h * (1 - 2100 / MAX_FREQ);
+        wfCtx.strokeStyle = 'rgba(251, 113, 133, 0.65)';
+        wfCtx.lineWidth = 1.2 * dpr;
+        wfCtx.beginPath();
+        wfCtx.moveTo(p2x1, y2100);
+        wfCtx.lineTo(p2x2, y2100);
+        wfCtx.stroke();
+
+        // Phase vertical divider markers + pill tags
+        wfCtx.font = `600 ${Math.round(10 * dpr)}px "JetBrains Mono", monospace`;
+        wfCtx.textBaseline = 'top';
+        PHASES.forEach(p => {
+          const x = (p.start / TOTAL_DURATION) * w;
+          if (p.id > 1) {
+            wfCtx.strokeStyle = 'rgba(242, 239, 233, 0.28)';
+            wfCtx.lineWidth = Math.max(1, dpr);
+            wfCtx.beginPath();
+            wfCtx.moveTo(x, 0);
+            wfCtx.lineTo(x, h);
+            wfCtx.stroke();
+          }
+
+          const isAct = p.id === currentPhaseId;
+          const label = `${String(p.id).padStart(2, '0')} ${p.short}`;
+          const tw = wfCtx.measureText(label).width;
+          const padX = 5 * dpr;
+          const tagY = h - 22 * dpr;
+          const tagX = Math.min(w - tw - padX * 2 - 2 * dpr, x + 4 * dpr);
+
+          wfCtx.fillStyle = isAct ? p.color : 'rgba(8, 9, 12, 0.8)';
+          wfCtx.strokeStyle = isAct ? p.color : 'rgba(242, 239, 233, 0.22)';
+          wfCtx.lineWidth = dpr;
+          wfCtx.beginPath();
+          wfCtx.roundRect(tagX, tagY, tw + padX * 2, 16 * dpr, 4 * dpr);
+          wfCtx.fill();
+          wfCtx.stroke();
+
+          wfCtx.fillStyle = isAct ? '#08090c' : '#f2efe9';
+          wfCtx.fillText(label, tagX + padX, tagY + 3 * dpr);
+        });
+
+        // Subtle label for 2100 Hz
+        wfCtx.fillStyle = '#fb7185';
+        wfCtx.font = `700 ${Math.round(9.5 * dpr)}px "JetBrains Mono", monospace`;
+        if (w > 460) {
+          wfCtx.fillText('2100 Hz ANSam', p2x1 + 6 * dpr, y2100 - 14 * dpr);
+        }
+
+        // Playhead
+        const px = Math.max(0, Math.min(w, (nominalPos / TOTAL_DURATION) * w));
+        wfCtx.strokeStyle = '#ffffff';
+        wfCtx.lineWidth = 2 * dpr;
+        wfCtx.shadowColor = '#f5a623';
+        wfCtx.shadowBlur = 10 * dpr;
+        wfCtx.beginPath();
+        wfCtx.moveTo(px, 0);
+        wfCtx.lineTo(px, h);
+        wfCtx.stroke();
+        wfCtx.shadowBlur = 0;
+
+        // Playhead cap triangle
+        wfCtx.fillStyle = '#f5a623';
+        wfCtx.beginPath();
+        wfCtx.moveTo(px - 6 * dpr, 0);
+        wfCtx.lineTo(px + 6 * dpr, 0);
+        wfCtx.lineTo(px, 8 * dpr);
+        wfCtx.closePath();
+        wfCtx.fill();
+        wfCtx.restore();
+      }
+
+      function drawFFT() {
+        const w = fftCanvas.width;
+        const h = fftCanvas.height;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        fftCtx.fillStyle = '#050608';
+        fftCtx.fillRect(0, 0, w, h);
+
+        // Gridlines
+        fftCtx.strokeStyle = 'rgba(242, 239, 233, 0.08)';
+        fftCtx.lineWidth = Math.max(1, dpr * 0.75);
+        for (let i = 1; i < 4; i++) {
+          const y = (h * i) / 4;
+          fftCtx.beginPath();
+          fftCtx.moveTo(0, y);
+          fftCtx.lineTo(w, y);
+          fftCtx.stroke();
+        }
+        for (let f = 500; f < MAX_FREQ; f += 500) {
+          const x = (f / MAX_FREQ) * w;
+          fftCtx.beginPath();
+          fftCtx.moveTo(x, 0);
+          fftCtx.lineTo(x, h);
+          fftCtx.stroke();
+        }
+
+        // Compute curve from live AnalyserNode when playing, otherwise from model at playhead
+        let peakFreq = 0;
+        let peakMag = 0;
+        const bins = 128;
+
+        fftCtx.beginPath();
+        for (let i = 0; i <= bins; i++) {
+          const f = (i / bins) * MAX_FREQ;
+          let mag = 0;
+          if (isPlaying && analyser && fftData && audioCtx) {
+            analyser.getByteFrequencyData(fftData);
+            const nyquist = audioCtx.sampleRate / 2;
+            const binIdx = Math.min(fftData.length - 1, Math.round((f / nyquist) * fftData.length));
+            mag = fftData[binIdx] / 255;
+          } else {
+            mag = energyAt(nominalPos, f) * 0.9;
+          }
+          if (mag > peakMag && f > 120) {
+            peakMag = mag;
+            peakFreq = f;
+          }
+          const x = (i / bins) * w;
+          const y = h - 4 * dpr - mag * (h - 16 * dpr);
+          if (i === 0) fftCtx.moveTo(x, y);
+          else fftCtx.lineTo(x, y);
+        }
+
+        // Stroke + fill gradient
+        const grad = fftCtx.createLinearGradient(0, 0, 0, h);
+        const accent = currentPalette === 'sonar' ? '56, 189, 248' : (currentPalette === 'magma' ? '251, 113, 133' : '245, 166, 35');
+        grad.addColorStop(0, `rgba(${accent}, 0.45)`);
+        grad.addColorStop(1, `rgba(${accent}, 0.02)`);
+
+        fftCtx.strokeStyle = `rgb(${accent})`;
+        fftCtx.lineWidth = 2 * dpr;
+        fftCtx.stroke();
+
+        fftCtx.lineTo(w, h);
+        fftCtx.lineTo(0, h);
+        fftCtx.closePath();
+        fftCtx.fillStyle = grad;
+        fftCtx.fill();
+
+        // Update readouts
+        if (peakMag > 0.05) {
+          peakReadout.textContent = `${Math.round(peakFreq)} Hz`;
+          const db = Math.max(-72, Math.round(20 * Math.log10(peakMag)));
+          dbReadout.textContent = `${db} dBFS`;
+        } else {
+          peakReadout.textContent = '— Hz';
+          dbReadout.textContent = '-∞ dBFS';
+        }
+      }
+
+      function drawFrame() {
+        if (wfBaseImage) {
+          wfCtx.putImageData(wfBaseImage, 0, 0);
+        }
+        drawWaterfallOverlays();
+        drawFFT();
+      }
+
+      function updatePhaseUI(tSec) {
+        const clamped = Math.max(0, Math.min(TOTAL_DURATION - 0.001, tSec));
+        const p = PHASES.find(x => clamped >= x.start && clamped < x.end) || PHASES[PHASES.length - 1];
+        timeReadout.textContent = `${tSec.toFixed(2)} / ${TOTAL_DURATION.toFixed(2)}s`;
+
+        if (p.id !== currentPhaseId) {
+          currentPhaseId = p.id;
+          activePhaseNum.textContent = p.num;
+          activePhaseNum.style.color = p.color;
+          activePhaseNum.style.borderColor = p.color;
+          activePhaseTitle.textContent = p.title;
+          activePhaseDesc.textContent = p.desc;
+          activePhaseFreq.textContent = p.freqLabel;
+          activePhaseBar.style.borderLeftColor = p.color;
+
+          Object.values(phaseCards).forEach(card => card.classList.remove('active'));
+          if (phaseCards[p.id]) phaseCards[p.id].classList.add('active');
+        }
+      }
+
+      // ===== Web Audio Synthesis Engine =====
+      function ensureAudio() {
+        if (audioCtx) {
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          return;
+        }
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtor();
+
+        lineFilterLow = audioCtx.createBiquadFilter();
+        lineFilterLow.type = 'highpass';
+
+        lineFilterHigh = audioCtx.createBiquadFilter();
+        lineFilterHigh.type = 'lowpass';
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = isMuted ? 0 : parseFloat(volumeSlider.value);
+
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.72;
+        fftData = new Uint8Array(analyser.frequencyBinCount);
+
+        // Shared 3-second white noise buffer
+        const sr = audioCtx.sampleRate;
+        noiseBuffer = audioCtx.createBuffer(1, sr * 3, sr);
+        const ch = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) {
+          ch[i] = Math.random() * 2 - 1;
+        }
+
+        // Persistent ambient line noise generator
+        lineNoiseGain = audioCtx.createGain();
+        lineNoiseSource = audioCtx.createBufferSource();
+        lineNoiseSource.buffer = noiseBuffer;
+        lineNoiseSource.loop = true;
+        lineNoiseSource.connect(lineNoiseGain);
+        lineNoiseGain.connect(lineFilterLow);
+        lineNoiseSource.start();
+
+        lineFilterLow.connect(lineFilterHigh);
+        lineFilterHigh.connect(masterGain);
+        masterGain.connect(analyser);
+        analyser.connect(audioCtx.destination);
+
+        applyLineProfile(currentLine);
+      }
+
+      function applyLineProfile(key) {
+        currentLine = key;
+        const p = LINE_PROFILES[key] || LINE_PROFILES.clean;
+        estSpeed.textContent = p.down;
+        estUp.textContent = p.up;
+        rateBarFill.style.width = p.pct + '%';
+
+        if (audioCtx && lineFilterLow && lineFilterHigh && lineNoiseGain) {
+          const now = audioCtx.currentTime;
+          lineFilterLow.frequency.setTargetAtTime(p.lowCut, now, 0.04);
+          lineFilterHigh.frequency.setTargetAtTime(p.highCut, now, 0.04);
+          lineFilterHigh.Q.setTargetAtTime(p.q, now, 0.04);
+          lineNoiseGain.gain.setTargetAtTime(isPlaying ? p.noiseGain : 0, now, 0.05);
+        }
+      }
+
+      function stopScheduledNodes() {
+        activeNodes.forEach(n => {
+          try { n.stop(); } catch (_) {}
+          try { n.disconnect(); } catch (_) {}
+        });
+        activeNodes = [];
+        if (lineNoiseGain && audioCtx) {
+          lineNoiseGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
+        }
+      }
+
+      function track(node) {
+        activeNodes.push(node);
+        return node;
+      }
+
+      function scheduleTone(freq, startT, dur, amp, type = 'sine') {
+        if (startT + dur <= audioCtx.currentTime + 0.005) return;
+        const osc = track(audioCtx.createOscillator());
+        const g = track(audioCtx.createGain());
+        osc.type = type;
+        osc.frequency.setValueAtTime(Math.max(40, freq), Math.max(audioCtx.currentTime, startT));
+        const safeStart = Math.max(audioCtx.currentTime, startT);
+        const safeEnd = startT + dur;
+        g.gain.setValueAtTime(0.0001, safeStart);
+        g.gain.linearRampToValueAtTime(amp, safeStart + Math.min(0.008, dur * 0.25));
+        g.gain.setValueAtTime(amp, Math.max(safeStart + 0.009, safeEnd - Math.min(0.012, dur * 0.25)));
+        g.gain.linearRampToValueAtTime(0.0001, safeEnd);
+        osc.connect(g);
+        g.connect(lineFilterLow);
+        osc.start(safeStart);
+        osc.stop(safeEnd + 0.02);
+      }
+
+      function scheduleHandshakeFrom(startNominal) {
+        ensureAudio();
+        stopScheduledNodes();
+
+        const now = audioCtx.currentTime + 0.03;
+        const speed = playbackSpeed;
+        const pitchMult = stretchMode.value === 'tape' ? speed : 1.0;
+
+        // map nominal time -> real AudioContext time
+        const at = (nomT) => now + (nomT - startNominal) / speed;
+        const len = (nomDur) => nomDur / speed;
+
+        playStartCtxTime = now;
+        playStartNominal = startNominal;
+
+        // Turn on subtle PSTN background hiss
+        const prof = LINE_PROFILES[currentLine];
+        lineNoiseGain.gain.setTargetAtTime(prof.noiseGain, now, 0.04);
+
+        // 01: DTMF 555-0199 + Ringback (0.0 - 1.8)
+        const dtmfPairs = [
+          [770, 1336], [770, 1336], [770, 1336],
+          [941, 1336], [697, 1209], [852, 1477], [852, 1477]
+        ];
+        dtmfPairs.forEach((pair, idx) => {
+          const t0 = idx * 0.16;
+          if (t0 + 0.115 > startNominal) {
+            scheduleTone(pair[0] * pitchMult, at(t0), len(0.11), 0.18);
+            scheduleTone(pair[1] * pitchMult, at(t0), len(0.11), 0.18);
+          }
+        });
+        if (1.72 > startNominal) {
+          scheduleTone(440 * pitchMult, at(1.28), len(0.44), 0.13);
+          scheduleTone(480 * pitchMult, at(1.28), len(0.44), 0.13);
+        }
+
+        // 02: V.25/V.8 ANSam 2100 Hz (15 Hz AM + 180° phase reversals every 450 ms) (1.8 - 4.2)
+        if (4.2 > startNominal) {
+          const s = Math.max(1.8, startNominal);
+          const osc = track(audioCtx.createOscillator());
+          osc.type = 'sine';
+          osc.frequency.value = 2100 * pitchMult;
+
+          const amGain = track(audioCtx.createGain());
+          amGain.gain.value = 0.23;
+
+          const lfo = track(audioCtx.createOscillator());
+          lfo.frequency.value = 15 * (stretchMode.value === 'tape' ? speed : 1.0);
+          const lfoDepth = track(audioCtx.createGain());
+          lfoDepth.gain.value = 0.065;
+          lfo.connect(lfoDepth);
+          lfoDepth.connect(amGain.gain);
+
+          // Phase inverter gain flips +1 / -1 every 0.45s nominal
+          const flipGain = track(audioCtx.createGain());
+          flipGain.gain.setValueAtTime(1, at(s));
+          let sign = 1;
+          for (let ft = 2.25; ft < 4.18; ft += 0.45) {
+            if (ft > s) {
+              sign = -sign;
+              flipGain.gain.setValueAtTime(sign, at(ft));
+            }
+          }
+
+          const env = track(audioCtx.createGain());
+          env.gain.setValueAtTime(0.0001, at(s));
+          env.gain.linearRampToValueAtTime(1.0, at(s) + 0.02);
+          env.gain.setValueAtTime(1.0, Math.max(at(s) + 0.03, at(4.16)));
+          env.gain.linearRampToValueAtTime(0.0001, at(4.2));
+
+          osc.connect(flipGain);
+          flipGain.connect(amGain);
+          amGain.connect(env);
+          env.connect(lineFilterLow);
+
+          osc.start(at(s));
+          lfo.start(at(s));
+          osc.stop(at(4.22));
+          lfo.stop(at(4.22));
+        }
+
+        // 03: V.8 CM (980/1180) & JM (1650/1850) FSK chirps (4.2 - 5.6)
+        if (5.6 > startNominal) {
+          const s = Math.max(4.2, startNominal);
+          const bitDur = 1 / 18;
+          const firstIdx = Math.floor((s - 4.2) / bitDur);
+          const totalBits = Math.floor(1.4 / bitDur);
+          for (let i = firstIdx; i < totalBits; i++) {
+            const t0 = 4.2 + i * bitDur;
+            const local = i * bitDur;
+            const bit = (i * 7 + (i >> 1)) & 1;
+            let f;
+            if (local < 0.72) f = bit ? 1180 : 980;
+            else f = bit ? 1850 : 1650;
+            scheduleTone(f * pitchMult, at(t0), len(bitDur * 0.96), 0.22);
+          }
+        }
+
+        // 04: L1 / L2 Line Probing 25-tone comb (150..3750 Hz) (5.6 - 7.4)
+        if (7.4 > startNominal) {
+          const segments = [
+            { a: 5.6, b: 6.47, amp: 0.022 },
+            { a: 6.53, b: 7.4, amp: 0.015 }
+          ];
+          segments.forEach(seg => {
+            if (seg.b <= startNominal) return;
+            const s = Math.max(seg.a, startNominal);
+            for (let f = 150; f <= 3750; f += 150) {
+              // Skip every 6th partial on L2 slightly for realism
+              const ampMod = (seg.a > 6 && f === 2400) ? 0.3 : 1.0;
+              scheduleTone(f * pitchMult, at(s), len(seg.b - s), seg.amp * ampMod);
+            }
+          });
+        }
+
+        // 05: Baud Rate Negotiation + Iconic Dual-Tone Bong (7.4 - 9.0)
+        if (9.0 > startNominal) {
+          const carriers = [1800, 2400, 1600, 1920, 2743, 1829, 2400];
+          carriers.forEach((c, idx) => {
+            const t0 = 7.4 + idx * 0.165;
+            if (t0 + 0.15 > startNominal) {
+              scheduleTone(c * pitchMult, at(Math.max(t0, startNominal)), len(0.14), 0.16);
+              scheduleTone((c * 0.66) * pitchMult, at(Math.max(t0, startNominal)), len(0.14), 0.11);
+            }
+          });
+          // Iconic "bong" chord
+          if (9.0 > startNominal) {
+            const bs = Math.max(8.55, startNominal);
+            scheduleTone(1200 * pitchMult, at(bs), len(9.0 - bs), 0.19, 'triangle');
+            scheduleTone(2400 * pitchMult, at(bs), len(9.0 - bs), 0.14, 'sine');
+            scheduleTone(1800 * pitchMult, at(bs), len(9.0 - bs), 0.12, 'sine');
+          }
+        }
+
+        // 06: Training Frames — Swept Adaptive Equalizer Noise (9.0 - 10.7)
+        if (10.7 > startNominal) {
+          const s = Math.max(9.0, startNominal);
+          const nSrc = track(audioCtx.createBufferSource());
+          nSrc.buffer = noiseBuffer;
+          nSrc.loop = true;
+
+          const bp = track(audioCtx.createBiquadFilter());
+          bp.type = 'bandpass';
+          bp.Q.value = 1.8;
+          bp.frequency.setValueAtTime(1400 * pitchMult, at(s));
+          bp.frequency.exponentialRampToValueAtTime(2800 * pitchMult, at(9.6));
+          bp.frequency.exponentialRampToValueAtTime(950 * pitchMult, at(10.15));
+          bp.frequency.exponentialRampToValueAtTime(2150 * pitchMult, at(10.7));
+
+          const g = track(audioCtx.createGain());
+          g.gain.setValueAtTime(0.0001, at(s));
+          g.gain.linearRampToValueAtTime(0.32, at(s) + 0.03);
+          g.gain.setValueAtTime(0.32, Math.max(at(s) + 0.04, at(10.65)));
+          g.gain.linearRampToValueAtTime(0.0001, at(10.7));
+
+          nSrc.connect(bp);
+          bp.connect(g);
+          g.connect(lineFilterLow);
+          nSrc.start(at(s));
+          nSrc.stop(at(10.72));
+
+          // Equalizer sync carrier pulses
+          for (let pt = 9.15; pt < 10.6; pt += 0.28) {
+            if (pt > s) scheduleTone(1800 * pitchMult, at(pt), len(0.035), 0.14);
+          }
+        }
+
+        // 07: Carrier Lock — Full-Duplex Broadband Data Noise (10.7 - 12.0)
+        if (12.0 > startNominal) {
+          const s = Math.max(10.7, startNominal);
+          const nSrc = track(audioCtx.createBufferSource());
+          nSrc.buffer = noiseBuffer;
+          nSrc.loop = true;
+
+          const bp = track(audioCtx.createBiquadFilter());
+          bp.type = 'bandpass';
+          bp.frequency.value = 1900 * pitchMult;
+          bp.Q.value = 0.52;
+
+          const g = track(audioCtx.createGain());
+          g.gain.setValueAtTime(0.0001, at(s));
+          g.gain.linearRampToValueAtTime(0.27, at(s) + 0.04);
+          g.gain.setValueAtTime(0.27, Math.max(at(s) + 0.05, at(11.9)));
+          g.gain.linearRampToValueAtTime(0.0001, at(12.0));
+
+          nSrc.connect(bp);
+          bp.connect(g);
+          g.connect(lineFilterLow);
+          nSrc.start(at(s));
+          nSrc.stop(at(12.04));
+        }
+      }
+
+      function startPlayback(fromPos = nominalPos) {
+        if (fromPos >= TOTAL_DURATION - 0.05) fromPos = 0;
+        nominalPos = fromPos;
+        isPlaying = true;
+        statusLed.classList.add('playing');
+        statusText.textContent = `ACTIVE · SYNTHESIZING AT ${playbackSpeed}×`;
+        playIcon.textContent = '⏸';
+        playLabel.textContent = 'Pause';
+        scheduleHandshakeFrom(nominalPos);
+        tick();
+      }
+
+      function pausePlayback() {
+        isPlaying = false;
+        stopScheduledNodes();
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = null;
+        statusLed.classList.remove('playing');
+        statusText.textContent = 'PAUSED · READY TO RESUME';
+        playIcon.textContent = '▶';
+        playLabel.textContent = 'Play Handshake';
+        drawFrame();
+      }
+
+      function seekTo(pos, autoPlay = false) {
+        nominalPos = Math.max(0, Math.min(TOTAL_DURATION, pos));
+        updatePhaseUI(nominalPos);
+        if (isPlaying || autoPlay) {
+          startPlayback(nominalPos);
+        } else {
+          drawFrame();
+        }
+      }
+
+      function tick() {
+        if (!isPlaying) return;
+        const elapsed = Math.max(0, audioCtx.currentTime - playStartCtxTime);
+        nominalPos = playStartNominal + elapsed * playbackSpeed;
+
+        // Loop single phase if enabled
+        if (loopPhase) {
+          const p = PHASES.find(x => x.id === currentPhaseId);
+          if (p && nominalPos >= p.end - 0.02) {
+            nominalPos = p.start;
+            scheduleHandshakeFrom(p.start);
+          }
+        } else if (nominalPos >= TOTAL_DURATION) {
+          nominalPos = TOTAL_DURATION;
+          updatePhaseUI(TOTAL_DURATION);
+          drawFrame();
+          pausePlayback();
+          statusText.textContent = 'LINK ESTABLISHED · COMPLETE';
+          return;
+        }
+
+        updatePhaseUI(nominalPos);
+        drawFrame();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // ===== Event Listeners =====
+      playBtn.addEventListener('click', () => {
+        if (isPlaying) pausePlayback();
+        else startPlayback(nominalPos);
+      });
+
+      restartBtn.addEventListener('click', () => {
+        seekTo(0, true);
+      });
+
+      loopBtn.addEventListener('click', () => {
+        loopPhase = !loopPhase;
+        loopBtn.classList.toggle('active', loopPhase);
+        loopBtn.setAttribute('aria-pressed', String(loopPhase));
+        loopBtn.textContent = loopPhase ? 'Loop Phase: On' : 'Loop Phase: Off';
+      });
+
+      muteBtn.addEventListener('click', () => {
+        isMuted = !isMuted;
+        muteBtn.classList.toggle('active', isMuted);
+        muteBtn.setAttribute('aria-pressed', String(isMuted));
+        muteBtn.textContent = isMuted ? '🔇 Muted' : '🔊 Audio On';
+        if (masterGain && audioCtx) {
+          masterGain.gain.setTargetAtTime(isMuted ? 0 : parseFloat(volumeSlider.value), audioCtx.currentTime, 0.02);
+        }
+      });
+
+      volumeSlider.addEventListener('input', () => {
+        const val = parseFloat(volumeSlider.value);
+        volumeLabel.textContent = `${Math.round(val * 100)}%`;
+        if (masterGain && audioCtx && !isMuted) {
+          masterGain.gain.setTargetAtTime(val, audioCtx.currentTime, 0.02);
+        }
+      });
+
+      document.querySelectorAll('.seg-btn[data-speed]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.seg-btn[data-speed]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          playbackSpeed = parseFloat(btn.dataset.speed);
+          speedReadout.textContent = `${playbackSpeed}×`;
+          if (isPlaying) {
+            statusText.textContent = `ACTIVE · SYNTHESIZING AT ${playbackSpeed}×`;
+            scheduleHandshakeFrom(nominalPos);
+          }
+        });
+      });
+
+      stretchMode.addEventListener('change', () => {
+        if (isPlaying) scheduleHandshakeFrom(nominalPos);
+      });
+
+      paletteSelect.addEventListener('change', () => {
+        currentPalette = paletteSelect.value;
+        buildWaterfallBase();
+        drawFrame();
+      });
+
+      document.querySelectorAll('.impair-btn[data-line]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.impair-btn[data-line]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyLineProfile(btn.dataset.line);
+          buildWaterfallBase();
+          drawFrame();
+        });
+      });
+
+      // Waterfall scrubbing (mouse + touch)
+      function scrubFromPointer(clientX) {
+        const rect = wfCanvas.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        seekTo(ratio * TOTAL_DURATION, false);
+      }
+
+      wfCanvas.addEventListener('pointerdown', (e) => {
+        isScrubbing = true;
+        wfCanvas.setPointerCapture(e.pointerId);
+        scrubFromPointer(e.clientX);
+      });
+      wfCanvas.addEventListener('pointermove', (e) => {
+        if (!isScrubbing) return;
+        scrubFromPointer(e.clientX);
+      });
+      wfCanvas.addEventListener('pointerup', () => {
+        isScrubbing = false;
+      });
+      wfCanvas.addEventListener('pointercancel', () => {
+        isScrubbing = false;
+      });
+
+      // Keyboard shortcut: Space to Play/Pause
+      document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)) {
+          e.preventDefault();
+          if (isPlaying) pausePlayback();
+          else startPlayback(nominalPos);
+        }
+      });
+
+      window.addEventListener('resize', sizeCanvases);
+      applyLineProfile('clean');
+      updatePhaseUI(0);
+      sizeCanvases();
+    })();
+  </script>
+</body>
+</html>
